@@ -1,27 +1,67 @@
 cmake_minimum_required(VERSION 3.5...3.16)
 
-# PPOCR Plugin DLL — exports DeepT_QueryPluginV1 / DeepT_CreateOcrApiV1.
-# Wraps LiteOCR (third_party/LiteOCR) for on-device PaddleOCR inference.
+# Standalone: cmake -S plugins/deept_plugin_ppocr -B build/ppocr_plugin && cmake --build build/ppocr_plugin
+# In-tree: host ImageProcess already builds shared ncnn; do NOT add LiteOCR's bundled ncnn.
+project(deept_plugin_ppocr LANGUAGES CXX)
 
-set(LITEOCR_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/LiteOCR"
+set(LITEOCR_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LiteOCR"
     CACHE PATH "LiteOCR source directory")
 
-# Ensure the LiteOCR ncnn submodule is present.
-if(NOT EXISTS "${LITEOCR_DIR}/ncnn/CMakeLists.txt")
+if(NOT EXISTS "${LITEOCR_DIR}/include/liteocr.h")
   message(FATAL_ERROR
-    "LiteOCR's ncnn submodule is missing. "
-    "Please run: git submodule update --init --recursive third_party/LiteOCR/ncnn")
+    "LiteOCR is missing under the plugin. "
+    "Clone with: git clone --recursive https://github.com/futz12/LiteOCR.git "
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/LiteOCR")
 endif()
 
-# Configure LiteOCR build options before adding its subdirectory.
-set(LITEOCR_BUILD_SHARED OFF CACHE BOOL "" FORCE)
-set(LITEOCR_ENABLE_VULKAN ON CACHE BOOL "" FORCE)
-set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(LITEOCR_SOURCES
+    ${LITEOCR_DIR}/src/backend/liteocr_docinfer.cpp
+    ${LITEOCR_DIR}/src/backend/liteocr_uvdoc.cpp
+    ${LITEOCR_DIR}/src/backend/liteocr_paddleocrv5.cpp
+    ${LITEOCR_DIR}/src/contours/liteocr_findcontours.cpp
+    ${LITEOCR_DIR}/src/contours/liteocr_contourutils.cpp
+    ${LITEOCR_DIR}/src/liteocr_image.cpp
+    ${LITEOCR_DIR}/src/liteocr_imgproc.cpp
+    ${LITEOCR_DIR}/src/liteocr_engine.cpp
+    ${LITEOCR_DIR}/src/liteocr_c_api.cpp
+    ${LITEOCR_DIR}/src/clipper.cpp
+)
 
-# Build LiteOCR as a static library dependency. EXCLUDE_FROM_ALL keeps its
-# examples/tests from being built by default.
-add_subdirectory(${LITEOCR_DIR} ${CMAKE_CURRENT_BINARY_DIR}/LiteOCR
-                 EXCLUDE_FROM_ALL)
+# Host (DeepT) already created shared `ncnn`. Reuse it — adding LiteOCR's
+# submodule ncnn duplicates glslang/SPIRV/ncnn targets (CMP0002).
+if(TARGET ncnn)
+  message(STATUS "deept_plugin_ppocr: linking against host ncnn")
+  add_library(LiteOCR STATIC ${LITEOCR_SOURCES})
+  set_target_properties(LiteOCR PROPERTIES
+      POSITION_INDEPENDENT_CODE ON
+      CXX_STANDARD 11
+      CXX_STANDARD_REQUIRED ON
+  )
+  target_include_directories(LiteOCR
+      PUBLIC
+          $<BUILD_INTERFACE:${LITEOCR_DIR}/include>
+      PRIVATE
+          ${LITEOCR_DIR}/src
+  )
+  target_link_libraries(LiteOCR PUBLIC ncnn)
+  if(WIN32)
+    target_compile_definitions(LiteOCR PRIVATE NOMINMAX _CRT_SECURE_NO_WARNINGS)
+  endif()
+else()
+  # Standalone plugin build: use LiteOCR's own CMake (bundled ncnn).
+  if(NOT EXISTS "${LITEOCR_DIR}/ncnn/CMakeLists.txt")
+    message(FATAL_ERROR
+      "LiteOCR's ncnn submodule is missing. "
+      "Run: git -C \"${LITEOCR_DIR}\" submodule update --init --recursive")
+  endif()
+  set(LITEOCR_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+  set(LITEOCR_ENABLE_VULKAN ON CACHE BOOL "" FORCE)
+  set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+  set(NCNN_SHARED_LIB ON CACHE BOOL "" FORCE)
+  set(NCNN_VULKAN ON CACHE BOOL "" FORCE)
+  add_subdirectory(${LITEOCR_DIR} ${CMAKE_CURRENT_BINARY_DIR}/LiteOCR
+                   EXCLUDE_FROM_ALL)
+endif()
 
 set(PPOCR_PLUGIN_SOURCES
     ppocr_plugin.cpp
@@ -38,6 +78,7 @@ target_include_directories(deept_plugin_ppocr PRIVATE
 
 target_link_libraries(deept_plugin_ppocr PRIVATE
     LiteOCR
+    ncnn
 )
 
 target_compile_definitions(deept_plugin_ppocr PRIVATE
@@ -52,10 +93,16 @@ if(MINGW)
       -static-libgcc -static-libstdc++ -Wl,-Bstatic -lpthread -Wl,-Bdynamic)
 endif()
 
+set(_deept_plugin_out "${CMAKE_BINARY_DIR}/bin/plugins")
 set_target_properties(deept_plugin_ppocr PROPERTIES
     CXX_STANDARD 17
     CXX_STANDARD_REQUIRED ON
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/plugins"
+    RUNTIME_OUTPUT_DIRECTORY "${_deept_plugin_out}"
+    RUNTIME_OUTPUT_DIRECTORY_DEBUG "${_deept_plugin_out}"
+    RUNTIME_OUTPUT_DIRECTORY_RELEASE "${_deept_plugin_out}"
+    LIBRARY_OUTPUT_DIRECTORY "${_deept_plugin_out}"
+    LIBRARY_OUTPUT_DIRECTORY_DEBUG "${_deept_plugin_out}"
+    LIBRARY_OUTPUT_DIRECTORY_RELEASE "${_deept_plugin_out}"
 )
 
 # Copy LiteOCR models next to the plugin so the default model search path

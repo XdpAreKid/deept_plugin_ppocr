@@ -3,7 +3,6 @@
 #include "include/plugin_api.h"
 
 #include <cstring>
-#include <filesystem>
 #include <memory>
 #include <mutex>
 

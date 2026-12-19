@@ -27,6 +27,13 @@ set(LITEOCR_SOURCES
     ${LITEOCR_DIR}/src/clipper.cpp
 )
 
+# Newer LiteOCR C API versions also expose the LaTeX OCR backend.
+# Keep compatibility with standalone checkouts that predate that backend.
+if(EXISTS "${LITEOCR_DIR}/src/backend/liteocr_latexocr.cpp")
+  list(APPEND LITEOCR_SOURCES
+       "${LITEOCR_DIR}/src/backend/liteocr_latexocr.cpp")
+endif()
+
 # Host (DeepT) already created shared `ncnn`. Reuse it — adding LiteOCR's
 # submodule ncnn duplicates glslang/SPIRV/ncnn targets (CMP0002).
 if(TARGET ncnn)
@@ -66,6 +73,7 @@ endif()
 set(PPOCR_PLUGIN_SOURCES
     ppocr_plugin.cpp
     ppocr_engine.cpp
+    paddleocr_vl_engine.cpp
 )
 
 add_library(deept_plugin_ppocr SHARED ${PPOCR_PLUGIN_SOURCES})
@@ -110,6 +118,9 @@ set_target_properties(deept_plugin_ppocr PROPERTIES
 set(PPOCR_MODELS_SOURCE_DIR "${LITEOCR_DIR}/models")
 set(PPOCR_MODELS_DEST_DIR "${CMAKE_BINARY_DIR}/bin/plugins/models")
 
+set(PADDLEOCR_VL_MODEL_DIR "" CACHE PATH
+    "PaddleOCR-VL-1.8 ncnn model directory")
+
 if(EXISTS "${PPOCR_MODELS_SOURCE_DIR}")
   file(GLOB PPOCR_MODEL_FILES CONFIGURE_DEPENDS
        "${PPOCR_MODELS_SOURCE_DIR}/*")
@@ -117,4 +128,14 @@ if(EXISTS "${PPOCR_MODELS_SOURCE_DIR}")
     file(COPY ${PPOCR_MODEL_FILES} DESTINATION "${PPOCR_MODELS_DEST_DIR}")
     message(STATUS "Copied LiteOCR models to ${PPOCR_MODELS_DEST_DIR}")
   endif()
+endif()
+
+if(PADDLEOCR_VL_MODEL_DIR AND EXISTS "${PADDLEOCR_VL_MODEL_DIR}/vision.ncnn.param")
+  set(PADDLEOCR_VL_MODELS_DEST_DIR
+      "${CMAKE_BINARY_DIR}/bin/plugins/models/paddleocr-vl-1.8")
+  file(GLOB PADDLEOCR_VL_MODEL_FILES CONFIGURE_DEPENDS
+       "${PADDLEOCR_VL_MODEL_DIR}/*")
+  file(COPY ${PADDLEOCR_VL_MODEL_FILES}
+       DESTINATION "${PADDLEOCR_VL_MODELS_DEST_DIR}")
+  message(STATUS "Copied PaddleOCR-VL-1.8 models to ${PADDLEOCR_VL_MODELS_DEST_DIR}")
 endif()

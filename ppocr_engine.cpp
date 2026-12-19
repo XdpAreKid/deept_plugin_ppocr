@@ -197,8 +197,18 @@ bool HasRequiredModelFiles(const std::string &dir) {
 
 PpOcrEngine::PpOcrEngine(std::string model_dir)
     : model_dir_(std::move(model_dir)) {
+  const char *vl_env = std::getenv("DEEPT_PADDLEOCR_VL_MODEL_DIR");
+  if (model_dir_.empty() && vl_env && *vl_env) {
+    model_dir_ = NormalizeModelDir(vl_env);
+    paddleocr_vl_ = std::make_unique<PaddleOcrVlEngine>(model_dir_);
+    return;
+  }
   if (model_dir_.empty()) {
     model_dir_ = GetDefaultModelDir();
+  }
+  const fs::path vl_dir = model_dir_.empty() ? fs::path{} : fs::path(model_dir_);
+  if (!vl_dir.empty() && fs::exists(vl_dir / "vision.ncnn.param")) {
+    paddleocr_vl_ = std::make_unique<PaddleOcrVlEngine>(model_dir_);
   }
 }
 
@@ -209,11 +219,19 @@ PpOcrEngine::~PpOcrEngine() {
   }
 }
 
-const char *PpOcrEngine::BackendName() const { return kBackendName; }
+const char *PpOcrEngine::BackendName() const {
+  return paddleocr_vl_ ? paddleocr_vl_->BackendName() : kBackendName;
+}
 
 bool PpOcrEngine::EnsureInitialized() {
   if (initialized_) {
     return true;
+  }
+
+  if (paddleocr_vl_) {
+    initialized_ = paddleocr_vl_->IsAvailable();
+    if (!initialized_) init_error_ = "PaddleOCR-VL initialization failed";
+    return initialized_;
   }
 
   if (engine_) {
@@ -285,6 +303,7 @@ bool PpOcrEngine::IsAvailable() const {
 
 OcrResult PpOcrEngine::Recognize(const OcrImageView &image) {
   OcrResult result;
+  if (paddleocr_vl_) return paddleocr_vl_->Recognize(image);
   if (!EnsureInitialized()) {
     result.message = init_error_;
     return result;

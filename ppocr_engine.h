@@ -5,6 +5,8 @@
 #include <memory>
 #include <string>
 
+#include "paddleocr_vl_engine.h"
+
 struct liteocr_engine;
 
 namespace deept::ocr {
@@ -27,6 +29,7 @@ private:
   std::string init_error_;
   bool initialized_ = false;
   liteocr_engine *engine_ = nullptr;
+  std::unique_ptr<PaddleOcrVlEngine> paddleocr_vl_;
 };
 
 } // namespace deept::ocr

@@ -2,7 +2,7 @@
 
 #include <stdint.h>
 
-#define DEEPT_PLUGIN_ABI_VERSION 1u
+#define DEEPT_PLUGIN_ABI_VERSION 2u
 
 enum DeepTCapabilityFlags : uint64_t {
   DEEPT_CAPABILITY_OCR = 1ull << 0,
@@ -13,7 +13,7 @@ enum DeepTCapabilityFlags : uint64_t {
 
 extern "C" {
 
-struct DeepTPluginInfoV1 {
+struct DeepTPluginInfoV2 {
   uint32_t abi_version;
   const char *plugin_id;
   const char *display_name;
@@ -23,7 +23,7 @@ struct DeepTPluginInfoV1 {
   uint64_t capability_flags;
 };
 
-struct DeepTOcrImageViewV1 {
+struct DeepTOcrImageViewV2 {
   int32_t type;
   int32_t width;
   int32_t height;
@@ -31,7 +31,7 @@ struct DeepTOcrImageViewV1 {
   const void *data;
 };
 
-struct DeepTOcrResultV1 {
+struct DeepTOcrResultV2 {
   int32_t success;
   const char *text_utf8;
   const char *message_utf8;
@@ -40,12 +40,12 @@ struct DeepTOcrResultV1 {
 typedef void *DeepTOcrPluginHandle;
 typedef int (*DeepTOcrIsAvailableFn)(DeepTOcrPluginHandle instance);
 typedef int (*DeepTOcrRecognizeFn)(DeepTOcrPluginHandle instance,
-                                   const DeepTOcrImageViewV1 *image,
-                                   DeepTOcrResultV1 *result);
+                                   const DeepTOcrImageViewV2 *image,
+                                   DeepTOcrResultV2 *result);
 typedef void (*DeepTOcrDestroyFn)(DeepTOcrPluginHandle instance);
-typedef void (*DeepTOcrFreeResultFn)(DeepTOcrResultV1 *result);
+typedef void (*DeepTOcrFreeResultFn)(DeepTOcrResultV2 *result);
 
-struct DeepTOcrApiV1 {
+struct DeepTOcrApiV2 {
   uint32_t struct_size;
   DeepTOcrPluginHandle instance;
   const char *backend_name;
@@ -55,7 +55,7 @@ struct DeepTOcrApiV1 {
   DeepTOcrFreeResultFn free_result;
 };
 
-typedef int (*DeepTQueryPluginV1Fn)(DeepTPluginInfoV1 *info);
-typedef int (*DeepTCreateOcrApiV1Fn)(DeepTOcrApiV1 *api);
+typedef int (*DeepTQueryPluginV2Fn)(DeepTPluginInfoV2 *info);
+typedef int (*DeepTCreateOcrApiV2Fn)(DeepTOcrApiV2 *api);
 
 } // extern "C"

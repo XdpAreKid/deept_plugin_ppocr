@@ -48,8 +48,8 @@ int OcrIsAvailable(DeepTOcrPluginHandle instance) {
 }
 
 int OcrRecognize(DeepTOcrPluginHandle instance,
-                 const DeepTOcrImageViewV1 *image,
-                 DeepTOcrResultV1 *result) {
+                 const DeepTOcrImageViewV2 *image,
+                 DeepTOcrResultV2 *result) {
   auto *ctx = static_cast<OcrApiContext *>(instance);
   if (!ctx || !ctx->engine || !image || !result) {
     if (result) {
@@ -85,7 +85,7 @@ void OcrDestroy(DeepTOcrPluginHandle instance) {
   delete static_cast<OcrApiContext *>(instance);
 }
 
-void OcrFreeResult(DeepTOcrResultV1 *result) {
+void OcrFreeResult(DeepTOcrResultV2 *result) {
   if (!result) return;
   delete[] const_cast<char *>(result->text_utf8);
   delete[] const_cast<char *>(result->message_utf8);
@@ -111,7 +111,7 @@ extern "C" {
 #define DEEPT_PLUGIN_API __attribute__((visibility("default")))
 #endif
 
-DEEPT_PLUGIN_API int DeepT_QueryPluginV1(DeepTPluginInfoV1 *info) {
+DEEPT_PLUGIN_API int DeepT_QueryPluginV2(DeepTPluginInfoV2 *info) {
   if (!info) return 0;
 
   info->abi_version = DEEPT_PLUGIN_ABI_VERSION;
@@ -124,7 +124,7 @@ DEEPT_PLUGIN_API int DeepT_QueryPluginV1(DeepTPluginInfoV1 *info) {
   return 1;
 }
 
-DEEPT_PLUGIN_API int DeepT_CreateOcrApiV1(DeepTOcrApiV1 *api) {
+DEEPT_PLUGIN_API int DeepT_CreateOcrApiV2(DeepTOcrApiV2 *api) {
   if (!api) return 0;
 
   auto *instance = GetOrCreateInstance();
@@ -132,7 +132,7 @@ DEEPT_PLUGIN_API int DeepT_CreateOcrApiV1(DeepTOcrApiV1 *api) {
 
   auto *ctx = new OcrApiContext{instance->engine.get()};
 
-  api->struct_size = sizeof(DeepTOcrApiV1);
+  api->struct_size = sizeof(DeepTOcrApiV2);
   api->instance = ctx;
   api->backend_name = instance->engine->BackendName();
   api->is_available = OcrIsAvailable;
@@ -142,6 +142,6 @@ DEEPT_PLUGIN_API int DeepT_CreateOcrApiV1(DeepTOcrApiV1 *api) {
   return 1;
 }
 
-DEEPT_PLUGIN_API void DeepT_ShutdownV1() { ShutdownPlugin(); }
+DEEPT_PLUGIN_API void DeepT_ShutdownV2() { ShutdownPlugin(); }
 
 } // extern "C"
